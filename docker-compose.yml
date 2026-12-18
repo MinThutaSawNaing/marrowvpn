@@ -1,0 +1,46 @@
+services:
+  awg-portal:
+    build: .
+    container_name: awg-portal
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    sysctls:
+      - net.ipv4.ip_forward=1
+      - net.ipv4.conf.all.src_valid_mark=1
+    ports:
+      - "${PORT:-8080}:8080/tcp"
+      - "${AWG_PORT:-51820}:${AWG_PORT:-51820}/udp"
+    volumes:
+      - awg_data:/data
+      - awg_config:/etc/amnezia/amneziawg
+    env_file:
+      - .env
+
+  # Optional production HTTPS reverse proxy (automatic Let's Encrypt TLS via Caddy)
+  # Start with: docker compose --profile prod up -d --build
+  caddy:
+    image: caddy:2-alpine
+    container_name: awg-caddy
+    profiles: ["prod"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - PORTAL_DOMAIN=${PORTAL_DOMAIN:-vpn.example.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - awg-portal
+
+volumes:
+  awg_data:
+  awg_config:
+  caddy_data:
+  caddy_config:

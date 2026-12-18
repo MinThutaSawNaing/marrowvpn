@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marrow:VPN Key Redemption</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/marrow-logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js" defer></script>
+</head>
+<body>
+  <main class="auth-shell auth-shell-top">
+    <div style="width:100%;max-width:640px;">
+      <div class="card">
+        <div class="auth-brand" style="margin-bottom:14px;">
+          <img class="marrow-logo marrow-logo-lg" src="/assets/marrow-logo.svg" alt="Marrow logo" width="44" height="44" />
+          <div class="brand-wordmark">Marrow<span>:VPN</span></div>
+        </div>
+        <h1 class="page-title" style="margin-bottom:4px;">Redeem VPN key</h1>
+        <p class="auth-sub" style="margin-bottom:16px;">
+          Enter your license code to download your configuration file, scan the QR code, or check remaining quota and speed limits.
+        </p>
+        <form id="lookup-form" style="display:flex;gap:8px;flex-wrap:wrap;">
+          <label for="code-input" class="sr-only">License code</label>
+          <input id="code-input" type="text" placeholder="AWG-XXXX-XXXX-XXXX" required style="flex:1;min-width:220px;text-transform:uppercase;font-family:var(--font-mono);" />
+          <button class="btn btn-primary" type="submit">Load config</button>
+        </form>
+      </div>
+
+      <div id="result-card" class="card hidden">
+        <div class="card-header" style="margin-bottom:14px;">
+          <div>
+            <h2 id="res-code" class="card-title" style="font-family:var(--font-mono);"></h2>
+            <p id="res-name" class="card-subtitle"></p>
+          </div>
+          <span id="res-status" class="badge"></span>
+        </div>
+
+        <div class="form-grid" style="margin-bottom:16px;">
+          <div class="version-box">
+            <div class="version-label"><span>Expires</span></div>
+            <div id="res-exp" class="cell-primary tabular"></div>
+          </div>
+          <div class="version-box">
+            <div class="version-label"><span>Bandwidth limit</span></div>
+            <div id="res-bw" class="cell-primary tabular" style="font-family:var(--font-mono);font-size:13px;"></div>
+          </div>
+          <div class="version-box">
+            <div class="version-label"><span>Data usage</span></div>
+            <div id="res-usage" class="cell-primary tabular"></div>
+            <div class="progress-bar"><div id="res-bar" class="progress-fill" style="width:0%"></div></div>
+          </div>
+        </div>
+
+        <div id="active-config-box">
+          <div style="text-align:center;margin:16px 0;">
+            <div class="qr-box"><canvas id="res-qr"></canvas></div>
+            <p class="field-hint" style="margin-top:8px;">Scan with the AmneziaWG or AmneziaVPN app.</p>
+          </div>
+          <pre id="res-conf" class="terminal"></pre>
+          <div class="btn-group" style="margin-top:12px;">
+            <button id="res-copy" class="btn btn-secondary" type="button">Copy configuration</button>
+            <a id="res-dl" class="btn btn-primary" download>Download .conf</a>
+          </div>
+        </div>
+      </div>
+
+      <div id="err-card" class="card hidden" style="border-color:var(--danger-border);color:var(--danger);background:var(--danger-soft);" role="alert"></div>
+    </div>
+  </main>
+
+  <script>
+    function fmtBytes(b) {
+      if (!b || b <= 0) return "0 B";
+      const u = ["B", "KB", "MB", "GB", "TB"];
+      let i = 0, v = b;
+      while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+      return v.toFixed(i >= 2 ? 2 : 0) + " " + u[i];
+    }
+
+    function fmtRateNum(mbps) {
+      if (!mbps || mbps <= 0) return "0";
+      return Number.isInteger(mbps) ? String(mbps) : Number(mbps).toFixed(1).replace(/\.0$/, "");
+    }
+
+    function fmtBandwidth(dlKbps, ulKbps) {
+      const dl = (dlKbps || 0) / 1000;
+      const ul = (ulKbps || 0) / 1000;
+      if (dl <= 0 && ul <= 0) return "Unlimited";
+      if (dl > 0 && ul > 0 && Math.abs(dl - ul) < 0.01) return `${fmtRateNum(dl)} Mbps`;
+      return `${dl > 0 ? fmtRateNum(dl) + " Mbps down" : "Unlimited down"}, ${ul > 0 ? fmtRateNum(ul) + " Mbps up" : "Unlimited up"}`;
+    }
+
+    async function lookup(code) {
+      const clean = code.trim().toUpperCase();
+      document.getElementById("err-card").classList.add("hidden");
+      document.getElementById("result-card").classList.add("hidden");
+      try {
+        const res = await fetch("/api/v1/redeem/" + encodeURIComponent(clean));
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Key not found");
+
+        document.getElementById("res-code").textContent = data.license_code;
+        document.getElementById("res-name").textContent = data.name || "";
+        const st = document.getElementById("res-status");
+        st.textContent = String(data.status || "").replace("_", " ");
+        st.className = "badge badge-" + data.status;
+
+        document.getElementById("res-exp").textContent = data.expires_at > 0
+          ? new Date(data.expires_at * 1000).toLocaleString()
+          : "Never expires";
+
+        document.getElementById("res-bw").textContent = fmtBandwidth(data.download_limit_kbps, data.upload_limit_kbps);
+
+        const used = data.total_bytes || 0;
+        const cap = data.data_limit_bytes || 0;
+        document.getElementById("res-usage").textContent = cap > 0
+          ? `${fmtBytes(used)} / ${fmtBytes(cap)}`
+          : `${fmtBytes(used)} (Unlimited)`;
+        document.getElementById("res-bar").style.width = cap > 0 ? Math.min(100, (used / cap) * 100) + "%" : "0%";
+
+        const box = document.getElementById("active-config-box");
+        if (data.status === "active" && data.config) {
+          box.classList.remove("hidden");
+          document.getElementById("res-conf").textContent = data.config;
+          document.getElementById("res-dl").href = "/api/v1/redeem/" + encodeURIComponent(clean) + "/download";
+          document.getElementById("res-copy").onclick = () => {
+            navigator.clipboard.writeText(data.config);
+            document.getElementById("res-copy").textContent = "Copied";
+            setTimeout(() => (document.getElementById("res-copy").textContent = "Copy configuration"), 1800);
+          };
+          if (window.QRCode) {
+            window.QRCode.toCanvas(document.getElementById("res-qr"), data.config, { width: 210, margin: 1 });
+          }
+        } else {
+          box.classList.add("hidden");
+        }
+        document.getElementById("result-card").classList.remove("hidden");
+      } catch (err) {
+        const ec = document.getElementById("err-card");
+        ec.textContent = err.message;
+        ec.classList.remove("hidden");
+      }
+    }
+
+    document.getElementById("lookup-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      lookup(document.getElementById("code-input").value);
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("code")) {
+      document.getElementById("code-input").value = params.get("code");
+      window.addEventListener("load", () => lookup(params.get("code")));
+    }
+  </script>
+</body>
+</html>

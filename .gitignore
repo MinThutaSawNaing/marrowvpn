@@ -1,0 +1,20 @@
+# Build outputs and compiled binaries
+build/
+bin/
+*.exe
+*.dll
+*.obj
+*.pdb
+*.lib
+
+# Local databases and secrets
+*.db
+*.db-wal
+*.db-shm
+.env
+
+# IDE and OS files
+.vs/
+.vscode/
+.DS_Store
+Thumbs.db

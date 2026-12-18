@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000" role="img" aria-label="Marrow logo">
+  <defs>
+    <linearGradient id="mr-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0097B2"/>
+      <stop offset="0.05" stop-color="#0D9EA9"/>
+      <stop offset="0.1" stop-color="#19A4A0"/>
+      <stop offset="0.15" stop-color="#26AB97"/>
+      <stop offset="0.2" stop-color="#32B18E"/>
+      <stop offset="0.25" stop-color="#3FB885"/>
+      <stop offset="0.3" stop-color="#4CBF7B"/>
+      <stop offset="0.35" stop-color="#58C572"/>
+      <stop offset="0.4" stop-color="#64CB69"/>
+      <stop offset="0.45" stop-color="#6CD061"/>
+      <stop offset="0.5" stop-color="#72D25A"/>
+      <stop offset="0.55" stop-color="#75D453"/>
+      <stop offset="0.6" stop-color="#74D34D"/>
+      <stop offset="0.65" stop-color="#71D147"/>
+      <stop offset="0.7" stop-color="#6CCE42"/>
+      <stop offset="0.75" stop-color="#68CC3D"/>
+      <stop offset="0.8" stop-color="#64C938"/>
+      <stop offset="0.85" stop-color="#5FC633"/>
+      <stop offset="0.9" stop-color="#5BC32D"/>
+      <stop offset="0.95" stop-color="#56C128"/>
+      <stop offset="1" stop-color="#52BE23"/>
+    </linearGradient>
+  </defs>
+  <rect width="2000" height="2000" fill="url(#mr-bg)"/>
+  <polygon fill="#1D1D1D" points="378,338 717,338 1180,906 1032,1223 673,784 568,1660 220,1660"/>
+  <polygon fill="#C1FF72" points="1021,1226 1169,670 1400,594 1631,670 1779,1660 1492,1660 1341,667 1191,1226"/>
+</svg>
